@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>六上社會（3-1～4-3）雙人防衛射擊對戰</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --p1-color: #00f0ff;
+      --p2-color: #ff007f;
+      --bg-dark: #070913;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-dark);
+      color: #e2e8f0;
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .font-tech {
+      font-family: 'Chakra Petch', 'Noto Sans TC', sans-serif;
+    }
+
+    /* 科幻網格與掃描線背景 */
+    .cyber-grid {
+      background-image:
+        linear-gradient(to right, rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    .scanlines::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.14),
+        rgba(0, 0, 0, 0.14) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* 霓虹外框與發光效果 */
+    .neon-panel {
+      background: rgba(11, 16, 33, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.12), inset 0 0 15px rgba(0, 240, 255, 0.05);
+      backdrop-filter: blur(8px);
+    }
+
+    .p1-glow {
+      box-shadow: 0 0 15px var(--p1-color);
+      border-color: var(--p1-color);
+    }
+
+    .p2-glow {
+      box-shadow: 0 0 15px var(--p2-color);
+      border-color: var(--p2-color);
+    }
+
+    /* 單元按鈕卡片 */
+    .unit-card {
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      border: 1.5px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.85);
+    }
+
+    .unit-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.7);
+      background: rgba(30, 41, 59, 0.95);
+    }
+
+    .unit-card.active {
+      border-color: #38bdf8;
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.45), rgba(30, 58, 138, 0.55));
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+    }
+
+    /* 抽籤數字轉盤動畫 */
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.06); filter: brightness(1.3); }
+    }
+
+    .rolling-active {
+      animation: pulseGlow 0.18s infinite;
+    }
+
+    /* 自訂捲軸（針對小螢幕設定視窗） */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.45);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="cyber-grid scanlines">
+
+  <!-- ==================== 頂部 HUD 資訊列 ==================== -->
+  <header class="w-full px-3 py-2 bg-slate-950/90 border-b border-cyan-500/30 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0">
+    <!-- 左側：P1 玩家資訊與得分 -->
+    <div class="flex items-center gap-2 sm:gap-3 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-cyan-400/50 shadow-[0_0_12px_rgba(0,240,255,0.2)]">
+      <div class="w-3 h-3 rounded-full animate-ping" id="p1-dot" style="background-color: var(--p1-color);"></div>
+      <div>
+        <div class="text-xs text-cyan-300 font-bold tracking-wider">左方挑戰者 P1</div>
+        <div class="text-base sm:text-lg font-black text-white leading-tight flex items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-tech" id="hud-p1-seat">7 號</span>
+          <span class="font-tech text-xl sm:text-2xl text-cyan-400" id="hud-p1-score">0</span>
+          <span class="text-xs text-slate-400">分</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中央：目前單元、題號進度與題目顯示區 -->
+    <div class="flex-1 min-w-[260px] max-w-3xl mx-auto flex flex-col items-center">
+      <div class="flex items-center gap-2 mb-1 flex-wrap justify-center">
+        <span id="hud-unit-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/40">
+          單元 1（3-1）戰後臺灣的經濟發展
+        </span>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-tech font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">
+          第 <span id="hud-q-num">1</span> / <span id="hud-q-total">16</span> 題
+        </span>
+        <button id="btn-speak" title="朗讀題目" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 border border-emerald-400/40 transition cursor-pointer">
+          🔊 朗讀題目
+        </button>
+      </div>
+      <!-- 題目文字框 -->
+      <div class="w-full bg-slate-900/95 border border-sky-400/40 rounded-xl px-3 py-1.5 sm:py-2 text-center shadow-inner relative">
+        <p id="question-text" class="text-sm sm:text-lg md:text-xl font-black text-white tracking-wide leading-snug">
+          準備開始作戰！請先選擇單元與座號
+        </p>
+        <!-- 答題回饋浮動提示 -->
+        <div id="feedback-banner" class="hidden absolute inset-0 rounded-xl flex items-center justify-center font-black text-base sm:text-xl tracking-wider z-10"></div>
+      </div>
+    </div>
+
+    <!-- 右側：P2 玩家資訊與得分 -->
+    <div class="flex items-center gap-2 sm:gap-3 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-pink-400/50 shadow-[0_0_12px_rgba(255,0,127,0.2)]">
+      <div class="text-right">
+        <div class="text-xs text-pink-300 font-bold tracking-wider">右方對手 P2</div>
+        <div class="text-base sm:text-lg font-black text-white leading-tight flex items-center justify-end gap-1.5">
+          <span class="text-xs text-slate-400">分</span>
+          <span class="font-tech text-xl sm:text-2xl text-pink-400" id="hud-p2-score">0</span>
+          <span class="px-2 py-0.5 rounded bg-pink-500/20 text-pink-300 border border-pink-400/40 font-tech" id="hud-p2-seat">15 號</span>
+        </div>
+      </div>
+      <div class="w-3 h-3 rounded-full animate-ping" id="p2-dot" style="background-color: var(--p2-color);"></div>
+    </div>
+  </header>
+
+  <!-- ==================== 中央雙人射擊對戰畫布區 ==================== -->
+  <main class="relative flex-1 w-full overflow-hidden" id="arena-container">
+    <canvas id="gameCanvas" class="block w-full h-full cursor-crosshair"></canvas>
+
+    <!-- 中央雷射分隔線標示 -->
+    <div class="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 bg-slate-950/80 border border-slate-700/80 px-3 py-0.5 rounded-full text-[11px] font-tech text-slate-300 tracking-widest">
+      P1 守備區 ◀ VS ▶ P2 守備區
+    </div>
+  </main>
+
+  <!-- ==================== 底部控制與砲塔自訂列 ==================== -->
+  <footer class="w-full px-3 py-2 bg-slate-950/95 border-t border-cyan-500/30 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0 text-xs">
+    <!-- P1 砲塔設定 -->
+    <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-cyan-500/30">
+      <span class="font-bold text-cyan-300">P1砲塔:</span>
+      <select id="p1-turret-type" class="bg-slate-800 text-white rounded px-1.5 py-0.5 border border-slate-600 focus:outline-none">
+        <option value="twin">雙聯雷射</option>
+        <option value="railgun">電磁脈衝</option>
+        <option value="quad">四聯重砲</option>
+      </select>
+      <input type="color" id="p1-color-picker" value="#00f0ff" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" title="P1雷射顏色" />
+    </div>
+
+    <!-- 中央快捷功能按鈕群 -->
+    <div class="flex items-center gap-2 flex-wrap justify-center">
+      <!-- 靶艙速度調整 -->
+      <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-slate-700">
+        <span class="text-slate-300 font-bold">落下時間:</span>
+        <input type="range" id="speed-slider" min="5" max="15" value="10" class="w-20 accent-cyan-400 cursor-pointer" />
+        <span id="speed-label" class="font-tech text-cyan-300 w-7 text-right">10s</span>
+      </div>
+
+      <!-- 開啟單元與座號抽籤大廳 -->
+      <button id="btn-open-lobby" class="px-3 py-1.5 rounded-lg font-bold bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-md transition cursor-pointer flex items-center gap-1">
+        🎯 切換單元 / 抽籤對戰
+      </button>
+
+      <!-- 重新開始本單元 -->
+      <button id="btn-restart-unit" class="px-3 py-1.5 rounded-lg font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 transition cursor-pointer">
+        🔄 重戰本單元
+      </button>
+    </div>
+
+    <!-- P2 砲塔設定 -->
+    <div class="flex items-center gap-1.5 bg-slate-900/90 px-2.5 py-1 rounded-lg border border-pink-500/30">
+      <span class="font-bold text-pink-300">P2砲塔:</span>
+      <select id="p2-turret-type" class="bg-slate-800 text-white rounded px-1.5 py-0.5 border border-slate-600 focus:outline-none">
+        <option value="twin">雙聯雷射</option>
+        <option value="railgun">電磁脈衝</option>
+        <option value="quad">四聯重砲</option>
+      </select>
+      <input type="color" id="p2-color-picker" value="#ff007f" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" title="P2雷射顏色" />
+    </div>
+  </footer>
+
+  <!-- ==================== 遊戲開始大廳 / 單元選擇與座號抽籤 MODAL ==================== -->
+  <div id="start-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="neon-panel rounded-2xl max-w-4xl w-full p-4 sm:p-6 my-auto border-2 border-cyan-400/50 shadow-[0_0_40px_rgba(0,240,255,0.2)]">
+      <!-- 標題區 -->
+      <div class="text-center mb-4">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold tracking-widest mb-1">
+          康軒版六上社會 3-1 ～ 4-3 互動複習系統
+        </div>
+        <h1 class="text-2xl sm:text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-white to-pink-400 tracking-wide">
+          🚀 社會防衛戰：雙人射擊對決
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1">
+          點擊或觸控各自半邊螢幕發射雷射，搶先擊破「正確答案靶艙」即可得分！
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- 左側（7欄）：5 個單元選擇區 -->
+        <div class="lg:col-span-7 bg-slate-900/75 rounded-xl p-3.5 border border-slate-700/80">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm sm:text-base font-black text-cyan-300 flex items-center gap-1.5">
+              <span>📚 第一步：選擇作戰單元</span>
+            </h2>
+            <span class="text-xs text-slate-400">點選切換題庫</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" id="unit-selector-grid">
+            <!-- 由 JS 動態生成 5 個單元 + 綜合挑戰按鈕 -->
+          </div>
+        </div>
+
+        <!-- 右側（5欄）：1～26 號隨機抽籤配對艙 -->
+        <div class="lg:col-span-5 bg-slate-900/75 rounded-xl p-3.5 border border-pink-500/30 flex flex-col justify-between">
+          <div>
+            <h2 class="text-sm sm:text-base font-black text-pink-300 flex items-center gap-1.5 mb-2">
+              <span>🎲 第二步：1～26 號抽籤對戰配對</span>
+            </h2>
+            <p class="text-xs text-slate-400 mb-3 leading-relaxed">
+              先設定你的座號（P1），系統抽籤時會<span class="text-amber-300 font-bold">自動排除你的座號</span>，抽出 1～26 號中的另一位同學作為對手（P2）！
+            </p>
+
+            <!-- P1 挑戰者座號選擇 -->
+            <div class="bg-slate-950/80 rounded-xl p-2.5 border border-cyan-500/40 mb-2.5">
+              <div class="flex items-center justify-between">
+                <label for="p1-seat-select" class="text-xs font-bold text-cyan-300">👤 挑戰者 (P1) 座號：</label>
+                <select id="p1-seat-select" class="bg-slate-800 text-cyan-300 font-tech font-bold text-base px-3 py-1 rounded-lg border border-cyan-400/50 focus:outline-none cursor-pointer">
+                  <!-- JS 生成 1~26 號，預設 7 號 -->
+                </select>
+              </div>
+            </div>
+
+            <!-- 對戰顯示卡：P1 vs P2 -->
+            <div class="bg-gradient-to-r from-cyan-950/60 via-slate-950 to-pink-950/60 rounded-xl p-3 border border-slate-700 flex items-center justify-around my-2">
+              <div class="text-center">
+                <div class="text-[11px] text-cyan-300 font-bold">挑戰者 P1</div>
+                <div id="lobby-p1-display" class="text-2xl sm:text-3xl font-tech font-black text-cyan-400 mt-0.5">7 號</div>
+              </div>
+              <div class="text-lg font-tech font-black text-amber-400 px-2">VS</div>
+              <div class="text-center">
+                <div class="text-[11px] text-pink-300 font-bold">抽中對手 P2</div>
+                <div id="lobby-p2-display" class="text-2xl sm:text-3xl font-tech font-black text-pink-400 mt-0.5">15 號</div>
+              </div>
+            </div>
+
+            <!-- 抽籤按鈕與 P2 手動微調 -->
+            <div class="flex flex-col gap-2 mt-2">
+              <button id="btn-draw-opponent" class="w-full py-2.5 px-4 rounded-xl font-black text-sm sm:text-base bg-gradient-to-r from-amber-500 via-orange-500 to-pink-600 hover:from-amber-400 hover:to-pink-500 text-white shadow-[0_0_15px_rgba(245,158,11,0.4)] active:scale-95 transition cursor-pointer flex items-center justify-center gap-2">
+                <span>🎲 隨機抽取對戰對手 (排除 P1)</span>
+              </button>
+
+              <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+                <span>也可手動指定 P2 座號：</span>
+                <select id="p2-seat-select" class="bg-slate-800 text-pink-300 font-tech font-bold px-2 py-0.5 rounded border border-pink-400/40 focus:outline-none cursor-pointer">
+                  <!-- JS 生成 1~26 號 -->
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 開始遊戲大按鈕 -->
+          <button id="btn-start-game" class="mt-4 w-full py-3 px-5 rounded-xl font-black text-base sm:text-lg bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 shadow-[0_0_20px_rgba(16,185,129,0.5)] active:scale-95 transition cursor-pointer tracking-wider">
+            ⚔️ 開始雙人射擊對戰！
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 結算戰報 MODAL ==================== -->
+  <div id="result-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="neon-panel rounded-2xl max-w-lg w-full p-6 text-center border-2 border-amber-400/60 shadow-[0_0_40px_rgba(251,191,36,0.25)]">
+      <div class="text-xs font-bold text-amber-300 tracking-widest mb-1" id="result-unit-name">單元結算戰報</div>
+      <h2 id="result-winner-title" class="text-3xl sm:text-4xl font-black text-white mb-4">🏆 7 號 獲勝！</h2>
+
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div class="bg-cyan-950/50 border border-cyan-400/50 rounded-xl p-3">
+          <div class="text-xs text-cyan-300 font-bold" id="result-p1-label">P1（7 號）</div>
+          <div class="text-3xl font-tech font-black text-cyan-400 mt-1" id="result-p1-score">0</div>
+          <div class="text-[11px] text-slate-400">總得分</div>
+        </div>
+        <div class="bg-pink-950/50 border border-pink-400/50 rounded-xl p-3">
+          <div class="text-xs text-pink-300 font-bold" id="result-p2-label">P2（15 號）</div>
+          <div class="text-3xl font-tech font-black text-pink-400 mt-1" id="result-p2-score">0</div>
+          <div class="text-[11px] text-slate-400">總得分</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+        <button id="btn-play-again" class="flex-1 py-2.5 px-4 rounded-xl font-black text-sm bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition cursor-pointer">
+          🔄 再戰本單元
+        </button>
+        <button id="btn-result-lobby" class="flex-1 py-2.5 px-4 rounded-xl font-black text-sm bg-gradient-to-r from-amber-500 to-pink-600 hover:from-amber-400 hover:to-pink-500 text-white transition cursor-pointer">
+          🎲 重抽對手 / 換單元
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 康軒版六上社會（3-1 至 4-3）五大單元完整題庫
+     * 依據課本內容精編：每單元 16 題，共 80 題（題目精簡清晰，適合課堂快速反應）
+     * ============================================================================
+     */
+    const UNITS_DATA = [
+      {
+        id: "u1",
+        code: "單元 1 (3-1)",
+        title: "戰後臺灣的經濟發展",
+        shortDesc: "土地改革、美援、加工出口區、十大建設與科學園區",
+        questions: [
+          { q: "戰後初期臺灣大多數人以什麼產業維生，許多農民向地主承租土地？", options: ["農業", "重工業", "高科技業", "觀光服務業"], ans: 0 },
+          { q: "戰後政府推動土地改革的第一個步驟，規定田租上限為全年收穫量37.5%的是？", options: ["三七五減租", "公地放領", "耕者有其田", "十大建設"], ans: 0 },
+          { q: "土地改革中，政府徵收地主部分土地再轉賣給農民的政策稱為？", options: ["耕者有其田", "三七五減租", "公地放領", "加工出口區"], ans: 0 },
+          { q: "土地改革後，部分地主獲得補償金或股票，將資金轉投入哪個產業促使經濟轉型？", options: ["工業", "漁業", "林業", "畜牧業"], ans: 0 },
+          { q: "民國39年哪一場戰爭爆發後，美國為了穩定東亞局勢而提供臺灣經濟援助？", options: ["韓戰", "第一次世界大戰", "八二三砲戰", "波斯灣戰爭"], ans: 0 },
+          { q: "美援時期，當時臺灣民眾常把美援麵粉的包裝袋拿來製作成什麼日常衣物？", options: ["麵粉褲（內衣褲）", "塑膠雨衣", "皮革外套", "羊毛圍巾"], ans: 0 },
+          { q: "政府運用美援資金成立哪種工廠外銷賺取資金，並興建了石門水庫？", options: ["鳳梨罐頭工廠", "晶圓代工廠", "大煉鋼廠", "汽車製造廠"], ans: 0 },
+          { q: "民國50年代，政府陸續在高雄與哪個縣市設立加工出口區吸引外商投資？", options: ["臺中", "花蓮", "宜蘭", "臺東"], ans: 0 },
+          { q: "民國50年代加工出口區設立後，臺灣經濟發展的功臣除了工廠女工，還有在家從事什麼的婦女？", options: ["家庭代工（客廳即工廠）", "遠洋漁業", "重工業煉鋼", "半導體研發"], ans: 0 },
+          { q: "民國60年代全球爆發「能源危機」導致油價大漲，政府推動哪項計畫因應？", options: ["十大建設", "土地改革", "加入WTO", "實施周休二日"], ans: 0 },
+          { q: "十大建設中，興建哪一項設施大幅縮短了臺北到高雄的汽車行車時間（9小時變4小時）？", options: ["中山高速公路", "北迴鐵路", "高鐵", "雪山隧道"], ans: 0 },
+          { q: "十大建設中，在高雄興建大煉鋼廠與中船總廠，主要是為了發展哪種工業？", options: ["重工業", "紡織工業", "食品加工業", "文創產業"], ans: 0 },
+          { q: "民國69年政府選擇在哪裡設立第一座科學園區，帶動臺灣高科技產業發展？", options: ["新竹", "屏東", "基隆", "南投"], ans: 0 },
+          { q: "政府選擇在新竹設立科學園區，是因為當地有工業技術研究院以及哪所理工大學？", options: ["清華大學", "臺灣大學", "成功大學", "中山大學"], ans: 0 },
+          { q: "被稱為電子產品裡「負責思考的大腦」，由晶圓一格一格切割而成的核心零件是？", options: ["晶片", "齒輪", "真空管", "光纖電纜"], ans: 0 },
+          { q: "根據課本資料，近年來臺灣在全球晶圓代工市占率高達約多少，成為世界重要科技之島？", options: ["76.9%", "15.2%", "35.0%", "50.5%"], ans: 0 }
+        ]
+      },
+      {
+        id: "u2",
+        code: "單元 2 (3-2)",
+        title: "臺灣的城鄉發展",
+        shortDesc: "六都分布、中科發展、交通與生活圈、TPASS與環境議題",
+        questions: [
+          { q: "現今臺灣人口高度集中在哪一個地區，其中「六都」是主要人口聚集地？", options: ["西半部地區", "東半部地區", "中央山脈區", "離島地區"], ans: 0 },
+          { q: "下列哪一個都市「不屬於」臺灣的六都之一？", options: ["新竹市", "桃園市", "臺南市", "新北市"], ans: 0 },
+          { q: "民國90年代政府設立「中部科學園區臺中園區」後，當地產生了什麼變化？", options: ["增闢寬廣道路與中小學", "農田面積大幅增加", "人口大量外移減少", "工廠全數關閉"], ans: 0 },
+          { q: "我們每天從家裡到學校、補習班或商店等日常活動的範圍，稱為什麼？", options: ["生活圈", "工業區", "保護區", "行政區"], ans: 0 },
+          { q: "現在因為高鐵、臺鐵、捷運等交通便利，對民眾的生活圈造成什麼影響？", options: ["生活圈範圍逐漸擴大", "只能在住家隔壁活動", "都市與鄉鎮不再往來", "通勤時間變得更長"], ans: 0 },
+          { q: "政府推行「TPASS 行政院通勤月票」整合大眾運輸，除了減輕民眾負擔，還有什麼環保效益？", options: ["減少二氧化碳排放", "增加私人汽車數量", "鼓勵工廠排放廢水", "擴大農地開發"], ans: 0 },
+          { q: "政府為利於行政管理與資源分配，將臺灣劃分為北部、中部、南部、東部與哪五大區域？", options: ["金馬離島區域", "澎湖區域", "綠島區域", "蘭嶼區域"], ans: 0 },
+          { q: "經濟開發過程中，若廠商為節省成本任意排放含重金屬的汙水，會導致牡蠣變成什麼顏色？", options: ["綠色（綠牡蠣）", "紅色", "藍色", "紫色"], ans: 0 },
+          { q: "為解決河川水質汙染問題，政府與廠商採取的作法「不包括」下列哪一項？", options: ["直接排入海洋稀釋", "設置汙水處理設備", "建立水質自動監測系統", "設立再生水廠回收利用"], ans: 0 },
+          { q: "人口過度集中都市後，容易引發下列哪一項都市問題？", options: ["交通壅塞與房價高漲", "勞動力嚴重不足", "學校閒置無人就讀", "公共設施完全缺乏"], ans: 0 },
+          { q: "鄉村地區因為工作機會較少，青壯年人口外流，最常面臨哪一種人口問題？", options: ["人口老化現象", "交通嚴重塞車", "高樓大廈過多", "垃圾處理廠爆滿"], ans: 0 },
+          { q: "為了減緩鄉村人口老化並帶動地方產業，政府近年來積極推動哪一項政策？", options: ["鼓勵青年返鄉創生", "拆除鄉村所有農田", "限制鄉村居民就醫", "禁止鄉村舉辦市集"], ans: 0 },
+          { q: "返鄉青年在鄉村可以透過哪種方式留住勞動力並持續發展？", options: ["開發在地農產特色餐點與市集", "砍伐森林改建工廠", "要求長輩全部搬到都市", "關閉當地傳統文化"], ans: 0 },
+          { q: "基北北桃地區的民眾可以選擇住在郊區再到都市上班，主要是因為擁有便利的什麼系統？", options: ["大眾運輸系統（捷運等）", "遠洋輪船航線", "高速鐵路貨運", "登山纜車系統"], ans: 0 },
+          { q: "政府希望在經濟開發前，先評估開發行為對環境的影響，因此制定了相關的什麼？", options: ["環境保護法律", "減稅優惠條例", "加工出口辦法", "人口遷移禁令"], ans: 0 },
+          { q: "「人口點子圖」上，某地區的圓點分布得越密集，代表該地區的什麼現象？", options: ["人口數量越多", "海拔高度越高", "工廠汙染越重", "雨量越少"], ans: 0 }
+        ]
+      },
+      {
+        id: "u3",
+        code: "單元 3 (4-1)",
+        title: "多元族群的共榮",
+        shortDesc: "吉安移民村、多元飲食、澎湖移民、清境火把節與東協廣場",
+        questions: [
+          { q: "花蓮縣吉安鄉街道像棋盤一樣整齊，這是哪一個時期「移民村」留下的街道特色？", options: ["日治時期", "荷西時期", "清領時期", "戰後民國時期"], ans: 0 },
+          { q: "日治時期花蓮吉安移民村除了鼓勵日本人移民，也招募桃、竹、苗等地的哪個族群來開墾？", options: ["客家人", "閩南人", "泰雅族", "新住民"], ans: 0 },
+          { q: "花蓮吉安鄉最早是哪一個原住民族的部落，至今黃昏市場仍販售許多傳統野菜？", options: ["阿美族", "魯凱族", "排灣族", "達悟族"], ans: 0 },
+          { q: "花蓮吉安鄉著名的歷史景點「吉安慶修院」，過去是日本移民村的什麼中心？", options: ["信仰中心（日式寺院）", "軍事指揮中心", "晶圓研發中心", "港口貿易中心"], ans: 0 },
+          { q: "魯凱族的傳統美食「abai（阿粨）」，主要是用葉片包裹小米或糯米蒸煮而成，屬於哪個族群的飲食？", options: ["原住民族", "客家人", "越南新住民", "閩南人"], ans: 0 },
+          { q: "擂茶與糍粑（麻糬）是臺灣哪一個族群具代表性的傳統飲食文化？", options: ["客家人", "阿美族", "印尼新住民", "日本人"], ans: 0 },
+          { q: "臺灣著名的「紅燒牛肉麵」，最初是由民國38年來臺的哪裡的軍人思念家鄉辣味演變而來？", options: ["四川老兵", "日本移民", "荷蘭傳教士", "越南華僑"], ans: 0 },
+          { q: "高雄市有許多強調「澎湖海鮮」的海產店，且文武聖殿也是澎湖移民建造，顯示兩地有何關係？", options: ["大量澎湖鄉親移居高雄深耕", "高雄人全部搬去澎湖", "澎湖沒有任何漁業資源", "兩地完全沒有交通往來"], ans: 0 },
+          { q: "戰後政府為安置撤退來臺的軍民，在各地興建有紅磚矮平房與竹籬笆的聚落稱為什麼？", options: ["眷村", "移民村", "加工出口區", "科學園區"], ans: 0 },
+          { q: "高雄市鳳山區的哪一個眷村是臺灣第一代眷村之一，現已登錄為文化景觀？", options: ["黃埔新村", "光復新村", "四四南村", "審計新村"], ans: 0 },
+          { q: "民國50年代從泰緬邊界撤退來臺的雲南軍民，被政府安置在南投縣仁愛鄉的哪裡從事農墾？", options: ["清境農場一帶", "日月潭湖畔", "溪頭森林區", "集集火車站"], ans: 0 },
+          { q: "南投清境地區每年舉辦的「清境火把節」，融合了原住民族與哪一個地區的移民文化？", options: ["雲南少數民族", "日本北海道移民", "荷蘭東印度公司", "澎湖漁民"], ans: 0 },
+          { q: "根據課本民國115年統計，臺灣外籍配偶（含中國及港澳）人數比例最高的是哪一類？", options: ["中國及港澳（64%）", "越南（20%）", "印尼（5%）", "泰國（2%）"], ans: 0 },
+          { q: "來自烏克蘭、創立韻律體操協會並積極培育臺灣體操選手的新住民是哪一位？", options: ["瑞莎", "吳鳳", "陳玉水", "蔡阿信"], ans: 0 },
+          { q: "原籍越南、編寫《臺灣、越南重要法律名詞對照表》協助同鄉保障權益的新住民是？", options: ["陳玉水", "瑞莎", "吳鳳", "阿美"], ans: 0 },
+          { q: "臺中火車站附近的「第一廣場」，因移工與新住民聚集形成異國商圈，後來更名為？", options: ["東協廣場", "新竹科學園區", "吉安移民村", "高雄加工區"], ans: 0 }
+        ]
+      },
+      {
+        id: "u4",
+        code: "單元 4 (4-2)",
+        title: "開創友善的社會",
+        shortDesc: "女性意識與蔡阿信、性別平等工作法、原住民族姓名權與無障礙空間",
+        questions: [
+          { q: "早期漢人社會受傳統觀念影響，家庭條件有限時大多優先讓誰上學讀書？", options: ["男孩", "女孩", "長輩", "外籍移工"], ans: 0 },
+          { q: "日治時期少數前往日本留學，並成為「臺灣第一位女醫師」的傑出女性是誰？", options: ["蔡阿信", "陳玉水", "瑞莎", "伊斯巴拉淦"], ans: 0 },
+          { q: "民國幾年解除戒嚴後，越來越多女性團體走上街頭爭取權益，改善社會不平等待遇？", options: ["民國76年", "民國38年", "民國50年", "民國91年"], ans: 0 },
+          { q: "根據《性別平等工作法》，寶寶0到3歲期間，父母雙方都可以申請最長幾年的「育嬰假」？", options: ["最多2年", "最多1個月", "最多5年", "只有媽媽能請"], ans: 0 },
+          { q: "公共場所設置「性別友善廁所」的主要目的是什麼？", options: ["尊重差異並保障多元性別者需求", "只提供給外國觀光客使用", "為了節省建築材料成本", "取代所有無障礙設施"], ans: 0 },
+          { q: "在學校裡因為同學的外表或氣質而嘲笑「你到底是男生還是女生」，這種行為可能構成什麼？", options: ["性別刻板印象與霸凌", "友善的玩笑互動", "尊重多元文化", "合理的意見表達"], ans: 0 },
+          { q: "在日治時期，臺灣原住民族的名字被統治者要求必須用哪一種文字拼寫？", options: ["日文", "漢文", "英文", "羅馬拼音"], ans: 0 },
+          { q: "中華民國政府遷臺初期，要求原住民族改用什麼名字來辦理身分證？", options: ["漢名", "日文名", "英文名", "西班牙名"], ans: 0 },
+          { q: "現今政府為保障原住民族身分權益，身分證上的名字可以怎麼登記？", options: ["可使用傳統族語名或與漢名並列", "只能使用兩個字的漢名", "必須全部改為英文名字", "不能登記任何姓氏"], ans: 0 },
+          { q: "身分證上可以恢復使用原住民族傳統名字，對原住民族最大的意義是什麼？", options: ["促進文化傳承與自我身分認同", "出國旅遊可以免簽證", "搭乘公車全部免費", "可以免除繳納稅金"], ans: 0 },
+          { q: "為了方便輪椅使用者與行動不便者進出建築物，公共空間通常會設置哪種設施？", options: ["無障礙坡道", "旋轉樓梯", "高門檻設計", "窄小圓形門把"], ans: 0 },
+          { q: "低地板公車上設置「輪椅停靠區」雖然使一般座位變少，但為什麼仍要推行這項措施？", options: ["保障身障者安全搭車的平等權利", "為了讓公車開得更快", "減少公車司機的工作量", "節省公車的冷氣電費"], ans: 0 },
+          { q: "學校將教室的圓形門把更換為「一字型門把」，主要是為了方便哪一類師生使用？", options: ["手部力氣較小或行動不便者", "視力障礙者", "聽覺障礙者", "身高較高的同學"], ans: 0 },
+          { q: "視障朋友在受過專業訓練的哪一種工作犬引導下，依法可以自由進出公共場所與大眾運輸？", options: ["導盲犬", "緝毒犬", "搜救犬", "牧羊犬"], ans: 0 },
+          { q: "在多元並強調個人權益的現代社會中，面對不同群體的立場時，我們應該秉持什麼態度？", options: ["理性溝通、尊重與包容", "堅持己見並排斥少數", "用網路言論攻擊對方", "漠不關心視而不見"], ans: 0 },
+          { q: "雙薪家庭比例提升後，現代家庭對於家務與育兒的觀念有什麼轉變？", options: ["家人之間共同分擔家務與育兒", "全部交給女性獨自承擔", "完全禁止男性請育嬰假", "交給未成年的兄姊負責"], ans: 0 }
+        ]
+      },
+      {
+        id: "u5",
+        code: "單元 5 (4-3)",
+        title: "與世界做朋友",
+        shortDesc: "退出聯合國與中華奧會會旗、APEC與WTO、CPTPP、Taiwan Can Help",
+        questions: [
+          { q: "我國在民國60年退出哪一個重要的國際組織後，外交處境與國際參與受到許多限制？", options: ["聯合國", "世界貿易組織", "亞太經濟合作會議", "國際奧林匹克委員會"], ans: 0 },
+          { q: "西元1945年第二次世界大戰結束後，各國共同成立「聯合國」的主要目的是什麼？", options: ["防止戰爭再度發生並促進溝通", "統一全世界的貨幣", "舉辦世界盃足球賽", "發展太空殖民計畫"], ans: 0 },
+          { q: "退出聯合國後，我國選手為了能繼續參加奧運，與國際奧會溝通後改用什麼名義與旗幟出賽？", options: ["中華台北與中華奧會會旗", "中華民國國旗與國歌", "聯合國會旗", "奧運五環白旗"], ans: 0 },
+          { q: "我國政府設立哪一個對外援助機構，協助友邦提升農漁業、教育與醫療等技術？", options: ["國際合作發展基金會（國合會）", "新竹科學園區管理局", "中央氣象署", "國家表演藝術中心"], ans: 0 },
+          { q: "臺灣民間組織「台灣路竹會」經常前往非洲等醫療缺乏的國家，從事哪一項人道工作？", options: ["海外醫療義診服務", "興建高速鐵路", "開採石油礦產", "舉辦電子競技比賽"], ans: 0 },
+          { q: "為了促進亞洲與太平洋地區貿易合作而成立，我國於民國80年加入的經貿組織是？", options: ["APEC（亞太經濟合作會議）", "CPTPP", "歐盟（EU）", "聯合國教科文組織"], ans: 0 },
+          { q: "為了降低關稅、促進全球商品自由流通與公平競爭，我國於民國91年成為哪個組織的正式會員？", options: ["WTO（世界貿易組織）", "WHO（世界衛生組織）", "UNESCO", "NATO"], ans: 0 },
+          { q: "政府對進口貨物徵收「關稅」，會對商品產生什麼影響？", options: ["進口商品在當地的售價變高", "進口商品變得完全免費", "本國廠商完全沒有競爭力", "商品運輸時間縮短一半"], ans: 0 },
+          { q: "我國在西元2021年提出申請加入哪一個區域性經貿協定，希望能降低關稅、擴大國際市場？", options: ["CPTPP（跨太平洋夥伴全面進步協定）", "聯合國安理會", "非洲聯盟", "南極條約組織"], ans: 0 },
+          { q: "想要成為 CPTPP 正式會員國的條件之一，必須獲得全體成員國的什麼同意，對我國是一大挑戰？", options: ["全體會員國一致同意", "只要美國同意即可", "抽籤決定即可加入", "繳交會費就能自動加入"], ans: 0 },
+          { q: "西元2020年新冠疫情爆發初期，我國捐贈醫療口罩給世界各國時，物資箱上印有哪一句標語？", options: ["Taiwan Can Help", "Made in Japan", "Save the Forest", "Welcome to Taipei"], ans: 0 },
+          { q: "我國在新冠疫情期間缺乏疫苗時，獲得美國、日本與哪個歐洲非邦交國捐贈疫苗相助？", options: ["捷克", "俄羅斯", "北韓", "巴西"], ans: 0 },
+          { q: "西元2011年日本發生「311大地震」，我國政府派出搜救隊且民間踴躍捐款，日本仙台為此立碑刻上哪個字？", options: ["「絆」字（象徵深厚情誼）", "「勝」字", "「富」字", "「戰」字"], ans: 0 },
+          { q: "除了政府外交外，臺灣民間志工也常參與國際環保組織，投入哪一項全球性事務？", options: ["海洋保護與氣候行動", "太空火箭發射", "跨國銀行併購", "國際軍事演習"], ans: 0 },
+          { q: "作為地球村的「世界公民」，當國際上發生重大天災或疫情時，我們應該展現什麼精神？", options: ["共享苦難、共度難關的互助精神", "封鎖國界完全不理會他國", "趁機哄抬醫療物資價格", "嘲笑受災國家的處境"], ans: 0 },
+          { q: "臺灣雖然面臨外交困境，但憑藉哪幾項優勢，依然在國際社會扮演不可或缺的重要角色？", options: ["科技製造力、醫療體系與民主制度", "豐富的石油與天然氣出口", "廣大的國土與眾多人口", "龐大的核子武器庫"], ans: 0 }
+        ]
+      },
+      {
+        id: "all",
+        code: "全部綜合挑戰",
+        title: "3-1 ～ 4-3 跨單元總複習",
+        shortDesc: "隨機抽取五大單元精華題目，考驗全方位社會科實力！",
+        questions: [] // 啟動時自動彙整五大單元題目並隨機抽題
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. Web Audio API 合成音效引擎（無外部音檔依賴，低延遲即時回饋）
+     * ============================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      // 雷射發射音效
+      playLaser(type = 'twin', isP1 = true) {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type === 'railgun' ? 'sawtooth' : type === 'quad' ? 'square' : 'triangle';
+        const startFreq = isP1 ? 880 : 760;
+        const endFreq = type === 'railgun' ? 140 : 210;
+
+        osc.frequency.setValueAtTime(startFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.14);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      }
+
+      // 擊中正確答案音效
+      playCorrect() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+          gain.gain.setValueAtTime(0.16, now + idx * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.055);
+          osc.stop(now + idx * 0.055 + 0.24);
+        });
+      }
+
+      // 擊中錯誤答案音效
+      playWrong() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.26);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+
+      // 抽籤轉盤跳動音效
+      playTick(pitch = 600) {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(pitch, now);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      }
+
+      // 抽籤鎖定勝利音效
+      playLock() {
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [587.33, 880].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.09);
+          gain.gain.setValueAtTime(0.2, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.3);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.09);
+          osc.stop(now + i * 0.09 + 0.32);
+        });
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    /**
+     * ============================================================================
+     * 3. 遊戲狀態管理與座號抽籤邏輯
+     * ============================================================================
+     */
+    const state = {
+      selectedUnitId: "u1",
+      p1Seat: 7,
+      p2Seat: 15,
+      p1Score: 0,
+      p2Score: 0,
+      p1Color: "#00f0ff",
+      p2Color: "#ff007f",
+      p1Turret: "twin",
+      p2Turret: "twin",
+      fallDuration: 10, // 秒
+      questions: [],
+      currentQIndex: 0,
+      isPlaying: false,
+      isTransitioning: false,
+      isDrawing: false,
+      targets: [],   // 畫面上的靶艙物件 (左4個 + 右4個)
+      lasers: [],    // 雷射光束特效
+      particles: [], // 爆炸粒子特效
+      p1Aim: { x: 0, y: 0 },
+      p2Aim: { x: 0, y: 0 }
+    };
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // 語音朗讀功能
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "zh-TW";
+      utter.rate = 1.05;
+      window.speechSynthesis.speak(utter);
+    }
+
+    // 初始化 1～26 號下拉選單與抽籤功能
+    function initSeatSelectors() {
+      const p1Select = document.getElementById("p1-seat-select");
+      const p2Select = document.getElementById("p2-seat-select");
+      p1Select.innerHTML = "";
+      p2Select.innerHTML = "";
+
+      for (let i = 1; i <= 26; i++) {
+        const opt1 = document.createElement("option");
+        opt1.value = i;
+        opt1.textContent = `${i} 號`;
+        if (i === state.p1Seat) opt1.selected = true;
+        p1Select.appendChild(opt1);
+
+        const opt2 = document.createElement("option");
+        opt2.value = i;
+        opt2.textContent = `${i} 號`;
+        if (i === state.p2Seat) opt2.selected = true;
+        p2Select.appendChild(opt2);
+      }
+
+      // 當 P1 更換座號時，若與 P2 衝突則自動重選一個不同的座號
+      p1Select.addEventListener("change", (e) => {
+        state.p1Seat = parseInt(e.target.value, 10);
+        if (state.p2Seat === state.p1Seat) {
+          state.p2Seat = getRandomSeatExcluding(state.p1Seat);
+          p2Select.value = state.p2Seat;
+        }
+        updateSeatDisplays();
+      });
+
+      // 手動指定 P2 座號（若選到與 P1 相同則自動調整並提示）
+      p2Select.addEventListener("change", (e) => {
+        const chosen = parseInt(e.target.value, 10);
+        if (chosen === state.p1Seat) {
+          state.p2Seat = getRandomSeatExcluding(state.p1Seat);
+          p2Select.value = state.p2Seat;
+        } else {
+          state.p2Seat = chosen;
+        }
+        updateSeatDisplays();
+      });
+
+      updateSeatDisplays();
+    }
+
+    // 取得 1～26 號中「排除 excludeSeat 以外」的隨機座號
+    function getRandomSeatExcluding(excludeSeat) {
+      const pool = [];
+      for (let i = 1; i <= 26; i++) {
+        if (i !== excludeSeat) pool.push(i);
+      }
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    // 同步更新所有畫面上的座號顯示
+    function updateSeatDisplays() {
+      document.getElementById("lobby-p1-display").textContent = `${state.p1Seat} 號`;
+      document.getElementById("lobby-p2-display").textContent = `${state.p2Seat} 號`;
+      document.getElementById("hud-p1-seat").textContent = `${state.p1Seat} 號`;
+      document.getElementById("hud-p2-seat").textContent = `${state.p2Seat} 號`;
+      document.getElementById("p1-seat-select").value = state.p1Seat;
+      document.getElementById("p2-seat-select").value = state.p2Seat;
+    }
+
+    // 執行帶動畫的隨機抽籤對手功能
+    function drawRandomOpponent() {
+      if (state.isDrawing) return;
+      state.isDrawing = true;
+      const btn = document.getElementById("btn-draw-opponent");
+      const p2Display = document.getElementById("lobby-p2-display");
+      btn.disabled = true;
+      p2Display.classList.add("rolling-active", "text-amber-300");
+
+      let ticks = 0;
+      const maxTicks = 18;
+      const interval = setInterval(() => {
+        ticks++;
+        const tempSeat = getRandomSeatExcluding(state.p1Seat);
+        p2Display.textContent = `${tempSeat} 號`;
+        sfx.playTick(450 + ticks * 25);
+
+        if (ticks >= maxTicks) {
+          clearInterval(interval);
+          state.p2Seat = getRandomSeatExcluding(state.p1Seat);
+          updateSeatDisplays();
+          p2Display.classList.remove("rolling-active", "text-amber-300");
+          btn.disabled = false;
+          state.isDrawing = false;
+          sfx.playLock();
+        }
+      }, 55);
+    }
+
+    // 渲染 5 個單元 + 綜合挑戰按鈕卡片
+    function renderUnitCards() {
+      const grid = document.getElementById("unit-selector-grid");
+      grid.innerHTML = "";
+
+      UNITS_DATA.forEach((unit) => {
+        const btn = document.createElement("button");
+        const isActive = unit.id === state.selectedUnitId;
+        btn.type = "button";
+        btn.className = `unit-card text-left p-2.5 sm:p-3 rounded-xl cursor-pointer flex flex-col justify-between ${isActive ? "active" : ""}`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between w-full mb-1">
+            <span class="text-xs font-black px-2 py-0.5 rounded ${unit.id === 'all' ? 'bg-amber-500/25 text-amber-300' : 'bg-cyan-500/20 text-cyan-300'}">${unit.code}</span>
+            <span class="text-[11px] font-tech text-slate-400">${unit.id === 'all' ? '20題精選' : unit.questions.length + ' 題'}</span>
+          </div>
+          <div class="text-sm sm:text-base font-black text-white leading-snug">${unit.title}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">${unit.shortDesc}</div>
+        `;
+        btn.addEventListener("click", () => {
+          state.selectedUnitId = unit.id;
+          sfx.playTick(720);
+          renderUnitCards();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 4. 題庫載入與雙人靶艙生成邏輯
+     * ============================================================================
+     */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startUnitBattle() {
+      sfx.init();
+      const unitObj = UNITS_DATA.find((u) => u.id === state.selectedUnitId) || UNITS_DATA[0];
+
+      // 準備題庫（若是綜合挑戰，則從前 5 單元各隨機抽 4 題共 20 題）
+      if (unitObj.id === "all") {
+        let combined = [];
+        UNITS_DATA.slice(0, 5).forEach((u) => {
+          combined = combined.concat(shuffleArray(u.questions).slice(0, 4));
+        });
+        state.questions = shuffleArray(combined);
+      } else {
+        state.questions = shuffleArray(unitObj.questions);
+      }
+
+      state.currentQIndex = 0;
+      state.p1Score = 0;
+      state.p2Score = 0;
+      state.isPlaying = true;
+      state.isTransitioning = false;
+      state.lasers = [];
+      state.particles = [];
+
+      document.getElementById("hud-unit-badge").textContent = `${unitObj.code} ${unitObj.title}`;
+      document.getElementById("hud-q-total").textContent = state.questions.length;
+      updateScoreHUD();
+      updateSeatDisplays();
+
+      document.getElementById("start-modal").classList.add("hidden");
+      document.getElementById("result-modal").classList.add("hidden");
+
+      resizeCanvas();
+      loadCurrentQuestion();
+    }
+
+    function updateScoreHUD() {
+      document.getElementById("hud-p1-score").textContent = state.p1Score;
+      document.getElementById("hud-p2-score").textContent = state.p2Score;
+    }
+
+    function loadCurrentQuestion() {
+      if (state.currentQIndex >= state.questions.length) {
+        finishBattle();
+        return;
+      }
+
+      state.isTransitioning = false;
+      const feedback = document.getElementById("feedback-banner");
+      feedback.classList.add("hidden");
+
+      const qObj = state.questions[state.currentQIndex];
+      document.getElementById("hud-q-num").textContent = state.currentQIndex + 1;
+      document.getElementById("question-text").textContent = qObj.q;
+
+      // 建立選項陣列並記錄正確文字
+      const correctText = qObj.options[qObj.ans];
+      const p1Shuffled = shuffleArray(qObj.options);
+      const p2Shuffled = shuffleArray(qObj.options);
+
+      spawnTargetsForBothSides(p1Shuffled, p2Shuffled, correctText);
+    }
+
+    function spawnTargetsForBothSides(p1Opts, p2Opts, correctText) {
+      state.targets = [];
+      const halfW = canvas.width / 2;
+      const arenaH = canvas.height;
+      // 計算落下速度 (px/sec)，預留底部砲塔高度 75px
+      const travelDist = Math.max(220, arenaH - 130);
+      const speed = travelDist / state.fallDuration;
+
+      const labels = ["A", "B", "C", "D"];
+      const cols = 2; // 2x2 交錯排列，防止選項文字重疊且易於點擊
+
+      // 生成 P1 (左半場) 4 個靶艙
+      p1Opts.forEach((optText, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const slotW = (halfW - 24) / cols;
+        const targetW = Math.min(210, slotW - 10);
+        const targetH = 54;
+        const x = 12 + col * slotW + slotW / 2;
+        const y = -45 - row * 82;
+
+        state.targets.push({
+          side: "P1",
+          label: labels[idx],
+          text: optText,
+          isCorrect: optText === correctText,
+          x,
+          y,
+          w: targetW,
+          h: targetH,
+          vy: speed,
+          destroyed: false,
+          hitFlash: 0
+        });
+      });
+
+      // 生成 P2 (右半場) 4 個靶艙
+      p2Opts.forEach((optText, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const slotW = (halfW - 24) / cols;
+        const targetW = Math.min(210, slotW - 10);
+        const targetH = 54;
+        const x = halfW + 12 + col * slotW + slotW / 2;
+        const y = -45 - row * 82;
+
+        state.targets.push({
+          side: "P2",
+          label: labels[idx],
+          text: optText,
+          isCorrect: optText === correctText,
+          x,
+          y,
+          w: targetW,
+          h: targetH,
+          vy: speed,
+          destroyed: false,
+          hitFlash: 0
+        });
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 5. 射擊互動與碰撞判定（支援滑鼠點擊與多點觸控）
+     * ============================================================================
+     */
+    function handleFireAt(clientX, clientY) {
+      if (!state.isPlaying || state.isTransitioning) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const halfW = canvas.width / 2;
+      const isP1 = x < halfW;
+      const side = isP1 ? "P1" : "P2";
+
+      // 砲塔座標
+      const turretX = isP1 ? halfW * 0.5 : halfW * 1.5;
+      const turretY = canvas.height - 34;
+
+      if (isP1) {
+        state.p1Aim = { x, y };
+      } else {
+        state.p2Aim = { x, y };
+      }
+
+      const turretType = isP1 ? state.p1Turret : state.p2Turret;
+      const laserColor = isP1 ? state.p1Color : state.p2Color;
+      sfx.playLaser(turretType, isP1);
+
+      // 建立雷射光束視覺特效
+      state.lasers.push({
+        x1: turretX,
+        y1: turretY,
+        x2: x,
+        y2: y,
+        color: laserColor,
+        type: turretType,
+        alpha: 1.0
+      });
+
+      // 建立點擊火花粒子
+      createExplosion(x, y, laserColor, 10);
+
+      // 檢查是否擊中該半場的靶艙（放寬觸控判定半徑 +8px 提升平板手感）
+      const pad = 8;
+      for (let i = 0; i < state.targets.length; i++) {
+        const t = state.targets[i];
+        if (t.side !== side || t.destroyed) continue;
+
+        if (
+          x >= t.x - t.w / 2 - pad &&
+          x <= t.x + t.w / 2 + pad &&
+          y >= t.y - t.h / 2 - pad &&
+          y <= t.y + t.h / 2 + pad
+        ) {
+          onTargetHit(t);
+          break;
+        }
+      }
+    }
+
+    function onTargetHit(target) {
+      target.destroyed = true;
+      const isP1 = target.side === "P1";
+      const seatNum = isP1 ? state.p1Seat : state.p2Seat;
+
+      if (target.isCorrect) {
+        // 擊中正確答案！加 100 分並進入下一題
+        sfx.playCorrect();
+        createExplosion(target.x, target.y, "#10b981", 32);
+
+        if (isP1) state.p1Score += 100;
+        else state.p2Score += 100;
+        updateScoreHUD();
+
+        showFeedbackBanner(
+          `🎯 ${target.side}（${seatNum} 號）搶先擊破正解「${target.text}」+100分！`,
+          isP1 ? "bg-cyan-900/95 text-cyan-200 border border-cyan-400" : "bg-pink-900/95 text-pink-200 border border-pink-400"
+        );
+
+        state.isTransitioning = true;
+        setTimeout(() => {
+          state.currentQIndex++;
+          loadCurrentQuestion();
+        }, 1250);
+      } else {
+        // 擊中錯誤答案！扣 30 分（最低 0 分）
+        sfx.playWrong();
+        createExplosion(target.x, target.y, "#ef4444", 18);
+
+        if (isP1) state.p1Score = Math.max(0, state.p1Score - 30);
+        else state.p2Score = Math.max(0, state.p2Score - 30);
+        updateScoreHUD();
+      }
+    }
+
+    function showFeedbackBanner(msg, styleClasses) {
+      const banner = document.getElementById("feedback-banner");
+      banner.textContent = msg;
+      banner.className = `absolute inset-0 rounded-xl flex items-center justify-center font-black text-xs sm:text-base md:text-lg tracking-wider z-10 px-2 ${styleClasses}`;
+      banner.classList.remove("hidden");
+    }
+
+    function createExplosion(x, y, color, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 60 + Math.random() * 180;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 2 + Math.random() * 3.5,
+          color,
+          life: 1.0
+        });
+      }
+    }
+
+    function finishBattle() {
+      state.isPlaying = false;
+      sfx.playCorrect();
+
+      const unitObj = UNITS_DATA.find((u) => u.id === state.selectedUnitId) || UNITS_DATA[0];
+      document.getElementById("result-unit-name").textContent = `${unitObj.code} ${unitObj.title} － 戰績結算`;
+      document.getElementById("result-p1-label").textContent = `挑戰者 P1（${state.p1Seat} 號）`;
+      document.getElementById("result-p2-label").textContent = `對手 P2（${state.p2Seat} 號）`;
+      document.getElementById("result-p1-score").textContent = state.p1Score;
+      document.getElementById("result-p2-score").textContent = state.p2Score;
+
+      const titleEl = document.getElementById("result-winner-title");
+      if (state.p1Score > state.p2Score) {
+        titleEl.innerHTML = `🏆 <span class="text-cyan-400">P1（${state.p1Seat} 號）</span> 獲勝！`;
+      } else if (state.p2Score > state.p1Score) {
+        titleEl.innerHTML = `🏆 <span class="text-pink-400">P2（${state.p2Seat} 號）</span> 獲勝！`;
+      } else {
+        titleEl.innerHTML = `🤝 <span class="text-amber-300">${state.p1Seat} 號 與 ${state.p2Seat} 號 平手！</span>`;
+      }
+
+      document.getElementById("result-modal").classList.remove("hidden");
+    }
+
+    /**
+     * ============================================================================
+     * 6. Canvas 遊戲主迴圈與科幻繪圖引擎
+     * ============================================================================
+     */
+    function resizeCanvas() {
+      const container = document.getElementById("arena-container");
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+      const halfW = canvas.width / 2;
+      state.p1Aim = { x: halfW * 0.5, y: canvas.height * 0.4 };
+      state.p2Aim = { x: halfW * 1.5, y: canvas.height * 0.4 };
+    }
+
+    function wrapText(context, text, x, y, maxWidth, lineHeight) {
+      const chars = text.split("");
+      let line = "";
+      const lines = [];
+
+      for (let n = 0; n < chars.length; n++) {
+        const testLine = line + chars[n];
+        const metrics = context.measureText(testLine);
+        if (metrics.width > maxWidth && n > 0) {
+          lines.push(line);
+          line = chars[n];
+        } else {
+          line = testLine;
+        }
+      }
+      lines.push(line);
+
+      const startY = y - ((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((l, idx) => {
+        context.fillText(l, x, startY + idx * lineHeight);
+      });
+    }
+
+    function drawTurret(x, y, aimX, aimY, color, type, labelText) {
+      const angle = Math.atan2(aimY - y, aimX - x);
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // 底座能量光圈
+      ctx.beginPath();
+      ctx.arc(0, 6, 30, Math.PI, 0);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+
+      // 旋轉砲管
+      ctx.save();
+      ctx.rotate(angle);
+      ctx.fillStyle = color;
+      if (type === "twin") {
+        ctx.fillRect(0, -10, 34, 5);
+        ctx.fillRect(0, 5, 34, 5);
+      } else if (type === "railgun") {
+        ctx.fillRect(0, -7, 42, 14);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(6, -2, 34, 4);
+      } else {
+        ctx.fillRect(0, -13, 32, 4);
+        ctx.fillRect(0, -6, 36, 4);
+        ctx.fillRect(0, 2, 36, 4);
+        ctx.fillRect(0, 9, 32, 4);
+      }
+      ctx.restore();
+
+      // 座號銘牌
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px 'Chakra Petch', 'Noto Sans TC'";
+      ctx.textAlign = "center";
+      ctx.fillText(labelText, 0, 24);
+
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const halfW = w / 2;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 繪製左右陣營氛圍光暈
+      const leftGrad = ctx.createLinearGradient(0, h, 0, h - 180);
+      leftGrad.addColorStop(0, "rgba(0, 240, 255, 0.12)");
+      leftGrad.addColorStop(1, "transparent");
+      ctx.fillStyle = leftGrad;
+      ctx.fillRect(0, h - 180, halfW, 180);
+
+      const rightGrad = ctx.createLinearGradient(0, h, 0, h - 180);
+      rightGrad.addColorStop(0, "rgba(255, 0, 127, 0.12)");
+      rightGrad.addColorStop(1, "transparent");
+      ctx.fillStyle = rightGrad;
+      ctx.fillRect(halfW, h - 180, halfW, 180);
+
+      // 繪製中央霓虹分隔線
+      ctx.save();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(halfW, 0);
+      ctx.lineTo(halfW, h);
+      ctx.stroke();
+      ctx.restore();
+
+      // 更新並繪製落下靶艙
+      if (state.isPlaying && !state.isTransitioning) {
+        let correctReachedBottom = false;
+        const bottomLimit = h - 68;
+
+        state.targets.forEach((t) => {
+          if (t.destroyed) return;
+          t.y += t.vy * dt;
+
+          if (t.y + t.h / 2 >= bottomLimit && t.isCorrect) {
+            correctReachedBottom = true;
+          }
+        });
+
+        // 若正確答案觸底仍未被擊中，顯示提示並進入下一題
+        if (correctReachedBottom) {
+          const qObj = state.questions[state.currentQIndex];
+          const ansText = qObj.options[qObj.ans];
+          sfx.playWrong();
+          showFeedbackBanner(
+            `⏰ 時間到！本題正確答案為：「${ansText}」`,
+            "bg-amber-900/95 text-amber-200 border border-amber-400"
+          );
+          state.isTransitioning = true;
+          setTimeout(() => {
+            state.currentQIndex++;
+            loadCurrentQuestion();
+          }, 1450);
+        }
+      }
+
+      // 繪製所有未摧毀靶艙
+      state.targets.forEach((t) => {
+        if (t.destroyed) return;
+        const sideColor = t.side === "P1" ? state.p1Color : state.p2Color;
+
+        ctx.save();
+        ctx.translate(t.x, t.y);
+
+        // 靶艙外框
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = sideColor;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = sideColor;
+        ctx.shadowBlur = 10;
+
+        ctx.beginPath();
+        ctx.roundRect(-t.w / 2, -t.h / 2, t.w, t.h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // 左上角選項代號徽章 (A/B/C/D)
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = sideColor;
+        ctx.beginPath();
+        ctx.roundRect(-t.w / 2 + 5, -t.h / 2 + 5, 22, 20, 5);
+        ctx.fill();
+
+        ctx.fillStyle = "#070913";
+        ctx.font = "900 13px 'Chakra Petch', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(t.label, -t.w / 2 + 16, -t.h / 2 + 15);
+
+        // 選項文字
+        ctx.fillStyle = "#f8fafc";
+        const fontSize = t.text.length > 10 ? 13 : 15;
+        ctx.font = `700 ${fontSize}px 'Noto Sans TC', sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        wrapText(ctx, t.text, 10, 2, t.w - 38, fontSize + 3);
+
+        ctx.restore();
+      });
+
+      // 繪製雷射光束
+      for (let i = state.lasers.length - 1; i >= 0; i--) {
+        const l = state.lasers[i];
+        l.alpha -= dt * 5.5;
+        if (l.alpha <= 0) {
+          state.lasers.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = l.alpha;
+        ctx.strokeStyle = l.color;
+        ctx.shadowColor = l.color;
+        ctx.shadowBlur = 15;
+        ctx.lineWidth = l.type === "railgun" ? 6 : 4;
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.stroke();
+
+        // 中心白光核心
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 繪製爆炸粒子
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 2.4;
+        if (p.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 繪製左右兩座防衛砲塔
+      drawTurret(
+        halfW * 0.5,
+        h - 32,
+        state.p1Aim.x,
+        state.p1Aim.y,
+        state.p1Color,
+        state.p1Turret,
+        `P1 (${state.p1Seat}號)`
+      );
+      drawTurret(
+        halfW * 1.5,
+        h - 32,
+        state.p2Aim.x,
+        state.p2Aim.y,
+        state.p2Color,
+        state.p2Turret,
+        `P2 (${state.p2Seat}號)`
+      );
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    /**
+     * ============================================================================
+     * 7. 事件監聽綁定與程式初始化
+     * ============================================================================
+     */
+    window.addEventListener("resize", resizeCanvas);
+
+    // 滑鼠點擊射擊
+    canvas.addEventListener("mousedown", (e) => {
+      handleFireAt(e.clientX, e.clientY);
+    });
+
+    // 平板多點觸控同時射擊（支援 P1 與 P2 同時雙指開火！）
+    canvas.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const touch = e.changedTouches[i];
+          handleFireAt(touch.clientX, touch.clientY);
+        }
+      },
+      { passive: false }
+    );
+
+    // 滑鼠移動預瞄準星方向
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (x < canvas.width / 2) state.p1Aim = { x, y };
+      else state.p2Aim = { x, y };
+    });
+
+    // UI 按鈕事件
+    document.getElementById("btn-draw-opponent").addEventListener("click", drawRandomOpponent);
+    document.getElementById("btn-start-game").addEventListener("click", startUnitBattle);
+    document.getElementById("btn-restart-unit").addEventListener("click", startUnitBattle);
+    document.getElementById("btn-play-again").addEventListener("click", startUnitBattle);
+
+    document.getElementById("btn-open-lobby").addEventListener("click", () => {
+      state.isPlaying = false;
+      renderUnitCards();
+      updateSeatDisplays();
+      document.getElementById("start-modal").classList.remove("hidden");
+    });
+
+    document.getElementById("btn-result-lobby").addEventListener("click", () => {
+      document.getElementById("result-modal").classList.add("hidden");
+      renderUnitCards();
+      updateSeatDisplays();
+      document.getElementById("start-modal").classList.remove("hidden");
+    });
+
+    document.getElementById("btn-speak").addEventListener("click", () => {
+      const qText = document.getElementById("question-text").textContent;
+      speakText(qText);
+    });
+
+    // 速度滑桿調整
+    document.getElementById("speed-slider").addEventListener("input", (e) => {
+      state.fallDuration = parseInt(e.target.value, 10);
+      document.getElementById("speed-label").textContent = `${state.fallDuration}s`;
+    });
+
+    // 砲塔樣式與顏色即時切換
+    document.getElementById("p1-turret-type").addEventListener("change", (e) => {
+      state.p1Turret = e.target.value;
+    });
+    document.getElementById("p2-turret-type").addEventListener("change", (e) => {
+      state.p2Turret = e.target.value;
+    });
+
+    document.getElementById("p1-color-picker").addEventListener("input", (e) => {
+      state.p1Color = e.target.value;
+      document.documentElement.style.setProperty("--p1-color", state.p1Color);
+    });
+    document.getElementById("p2-color-picker").addEventListener("input", (e) => {
+      state.p2Color = e.target.value;
+      document.documentElement.style.setProperty("--p2-color", state.p2Color);
+    });
+
+    // 啟動初始化
+    window.onload = function () {
+      initSeatSelectors();
+      renderUnitCards();
+      resizeCanvas();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
